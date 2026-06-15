@@ -1,0 +1,448 @@
+openapi: 3.0.1
+info:
+  title: RateLimiter Backend API
+  version: 1.0.0
+  description: API documentation for the RateLimiter backend service.
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+paths:
+  /auth/register:
+    post:
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '200':
+          description: User registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          description: Missing fields
+        '409':
+          description: User already exists
+  /auth/login:
+    post:
+      summary: Login and receive JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: JWT token returned
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+        '401':
+          description: Invalid credentials
+  /auth/apikeys:
+    get:
+      summary: List current user's API keys
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: API key list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApiKey'
+    post:
+      summary: Create a new API key for the current user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+      responses:
+        '200':
+          description: New API key created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKey'
+  /auth/me:
+    get:
+      summary: Get current authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: Unauthorized
+  /admin/rate-limits:
+    get:
+      summary: Get all rate limit configs
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Rate limit configs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RateLimitConfig'
+    post:
+      summary: Create or update a rate limit config
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RateLimitConfigInput'
+      responses:
+        '200':
+          description: Rate limit config saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RateLimitConfig'
+  /admin/rate-limits/{id}:
+    delete:
+      summary: Delete a rate limit config
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successfully deleted
+        '404':
+          description: Not found
+  /admin/audit-logs:
+    get:
+      summary: Search audit logs
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: actor
+          schema:
+            type: string
+        - in: query
+          name: action
+          schema:
+            type: string
+        - in: query
+          name: from
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: to
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: pageSize
+          schema:
+            type: integer
+            default: 25
+      responses:
+        '200':
+          description: Paginated audit logs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                  page:
+                    type: integer
+                  pageSize:
+                    type: integer
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AuditLog'
+  /admin/audit-logs/{id}:
+    get:
+      summary: Get a single audit log entry
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Audit log entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLog'
+        '404':
+          description: Not found
+  /admin/analytics/overview:
+    get:
+      summary: Get analytics overview
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Overview metrics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalRequests:
+                    type: integer
+                  blockedRequests:
+                    type: integer
+                  averageLatencyMs:
+                    type: number
+  /admin/analytics/top-apis:
+    get:
+      summary: Get top API endpoints
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Top APIs list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    path:
+                      type: string
+                    requestCount:
+                      type: integer
+                    averageLatencyMs:
+                      type: number
+  /admin/analytics/trends:
+    get:
+      summary: Get traffic trends
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: interval
+          schema:
+            type: string
+            enum: [hour, day]
+            default: day
+        - in: query
+          name: days
+          schema:
+            type: integer
+            default: 7
+      responses:
+        '200':
+          description: Trend series
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    period:
+                      type: string
+                    requestCount:
+                      type: integer
+                    blockedCount:
+                      type: integer
+  /admin/analytics/usage:
+    get:
+      summary: Get usage stats
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Usage stats grouped by API key and user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  apiKeys:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        keyValue:
+                          type: string
+                        requestCount:
+                          type: integer
+                        blockedCount:
+                          type: integer
+                        averageLatencyMs:
+                          type: number
+                  users:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        keyValue:
+                          type: string
+                        requestCount:
+                          type: integer
+                        blockedCount:
+                          type: integer
+                        averageLatencyMs:
+                          type: number
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    RegisterRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+        name:
+          type: string
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        name:
+          type: string
+        is_admin:
+          type: integer
+    ApiKey:
+      type: object
+      properties:
+        id:
+          type: integer
+        apiKey:
+          type: string
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    RateLimitConfig:
+      type: object
+      properties:
+        id:
+          type: integer
+        subject_type:
+          type: string
+        subject_id:
+          type: string
+        algorithm:
+          type: string
+        request_limit:
+          type: integer
+        window_seconds:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+    RateLimitConfigInput:
+      type: object
+      required:
+        - subject_type
+        - algorithm
+        - request_limit
+        - window_seconds
+      properties:
+        subject_type:
+          type: string
+          enum: [api_key, user, default]
+        subject_id:
+          type: string
+          nullable: true
+        algorithm:
+          type: string
+          enum: [fixed, sliding, token]
+        request_limit:
+          type: integer
+        window_seconds:
+          type: integer
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        actor_user_id:
+          type: integer
+        action:
+          type: string
+        details:
+          type: object
+        created_at:
+          type: string
+          format: date-time
